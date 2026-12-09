@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.vite/
+github-upload/
+*.local
+.env*

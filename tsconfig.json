@@ -15,7 +15,7 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
-    "types": ["office-js"]
+    "types": ["office-js", "vite/client"]
   },
   "include": ["src", "tests"]
 }

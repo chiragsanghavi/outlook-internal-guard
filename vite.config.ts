@@ -35,6 +35,7 @@ export default defineConfig(async ({ command }) => {
       rollupOptions: {
         input: {
           taskpane: resolve(__dirname, "src/taskpane/index.html"),
+          replyAuth: resolve(__dirname, "src/taskpane/reply-auth.html"),
           commands: resolve(__dirname, "src/commands/commands.html"),
         },
       },

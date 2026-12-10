@@ -35,6 +35,8 @@ jobs:
         run: npm test
 
       - name: Build
+        env:
+          VITE_REPLY_INTERNAL_CLIENT_ID: ${{ vars.VITE_REPLY_INTERNAL_CLIENT_ID }}
         run: npm run build
 
       - name: Upload Pages artifact

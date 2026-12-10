@@ -6,7 +6,7 @@
   xmlns:mailappor="http://schemas.microsoft.com/office/mailappversionoverrides/1.0"
   xsi:type="MailApp">
   <Id>8a4c2d91-7b3e-4f5a-9c12-6e8d4a0b3f71</Id>
-  <Version>1.0.0.0</Version>
+  <Version>1.1.1.0</Version>
   <ProviderName>Internal Domains Guard</ProviderName>
   <DefaultLocale>en-US</DefaultLocale>
   <DisplayName DefaultValue="Internal Guard" />
@@ -26,6 +26,12 @@
     </Sets>
   </Requirements>
   <FormSettings>
+    <Form xsi:type="ItemRead">
+      <DesktopSettings>
+        <SourceLocation DefaultValue="https://chiragsanghavi.github.io/outlook-internal-guard/src/taskpane/index.html?mode=reply" />
+        <RequestedHeight>160</RequestedHeight>
+      </DesktopSettings>
+    </Form>
     <Form xsi:type="ItemEdit">
       <DesktopSettings>
         <SourceLocation DefaultValue="https://chiragsanghavi.github.io/outlook-internal-guard/src/taskpane/index.html" />
@@ -34,6 +40,7 @@
   </FormSettings>
   <Permissions>ReadWriteItem</Permissions>
   <Rule xsi:type="RuleCollection" Mode="Or">
+    <Rule xsi:type="ItemIs" ItemType="Message" FormType="Read" />
     <Rule xsi:type="ItemIs" ItemType="Message" FormType="Edit" />
   </Rule>
   <DisableEntityHighlighting>false</DisableEntityHighlighting>
@@ -48,6 +55,28 @@
       <Host xsi:type="MailHost">
         <DesktopFormFactor>
           <FunctionFile resid="Commands.Url" />
+          <ExtensionPoint xsi:type="MessageReadCommandSurface">
+            <OfficeTab id="TabDefault">
+              <Group id="msgReadInternalGuardGroup">
+                <Label resid="GroupLabel" />
+                <Control xsi:type="Button" id="msgReadReplyInternallyButton">
+                  <Label resid="ReplyInternally.Label" />
+                  <Supertip>
+                    <Title resid="ReplyInternally.Label" />
+                    <Description resid="ReplyInternally.Tooltip" />
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Icon.16x16" />
+                    <bt:Image size="32" resid="Icon.32x32" />
+                    <bt:Image size="80" resid="Icon.80x80" />
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <SourceLocation resid="ReplyInternally.Url" />
+                  </Action>
+                </Control>
+              </Group>
+            </OfficeTab>
+          </ExtensionPoint>
           <ExtensionPoint xsi:type="MessageComposeCommandSurface">
             <OfficeTab id="TabDefault">
               <Group id="msgComposeGroup">
@@ -101,15 +130,18 @@
       <bt:Urls>
         <bt:Url id="Commands.Url" DefaultValue="https://chiragsanghavi.github.io/outlook-internal-guard/src/commands/commands.html" />
         <bt:Url id="Taskpane.Url" DefaultValue="https://chiragsanghavi.github.io/outlook-internal-guard/src/taskpane/index.html" />
+        <bt:Url id="ReplyInternally.Url" DefaultValue="https://chiragsanghavi.github.io/outlook-internal-guard/src/taskpane/index.html?mode=reply&amp;start=auto" />
       </bt:Urls>
       <bt:ShortStrings>
         <bt:String id="GroupLabel" DefaultValue="Internal Guard" />
         <bt:String id="RemoveExternalButton.Label" DefaultValue="Remove External" />
         <bt:String id="SettingsButton.Label" DefaultValue="Internal Domains" />
+        <bt:String id="ReplyInternally.Label" DefaultValue="Reply Internally" />
       </bt:ShortStrings>
       <bt:LongStrings>
         <bt:String id="RemoveExternalButton.Tooltip" DefaultValue="Remove all external recipients (outside configured internal domains) from To, CC, and BCC." />
         <bt:String id="SettingsButton.Tooltip" DefaultValue="Configure your trusted internal email domains and matching options." />
+        <bt:String id="ReplyInternally.Tooltip" DefaultValue="Create a reply draft with only eligible internal recipients." />
       </bt:LongStrings>
     </Resources>
   </VersionOverrides>

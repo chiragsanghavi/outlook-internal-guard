@@ -1,11 +1,25 @@
 # Remove External Participants — Outlook Add-in
 
-An Office Web Add-in (`Office.js`) that adds two buttons to the Outlook **Message Compose** toolbar:
+An Office Web Add-in (`Office.js`) with two buttons on the Outlook **Message Compose** toolbar:
 
 1. **Remove External**: One-click action that removes all recipients outside your configured **Internal Domains** from **To**, **CC**, and **BCC**.
 2. **Internal Domains**: Opens a Task Pane to manage your trusted internal domains (auto-initialized from your own email domain on first use), toggle subdomain matching (enabled by default), and toggle keeping unresolved recipients.
 
+From a received message, select **Internal Guard → Reply Internally**. This starts the reply immediately. Microsoft may ask you to sign in or grant permission. The add-in keeps eligible reply-all recipients in To and CC based on the same domain settings, and excludes known distribution lists and BCC recipients. It saves the reply in the original conversation and attempts to open it for review. If it doesn't open in compose mode, edit it from **Drafts**. You send it from Outlook when you're ready.
+
 A single `manifest.xml` supports **Outlook on the Web (OWA)**, **New Outlook for Windows**, **Classic Outlook for Windows**, and **Outlook for Mac**.
+
+---
+
+## Enable Reply Internally
+
+Reply Internally uses a Microsoft 365 work or school mailbox and Microsoft Graph. Configure it with a Microsoft Entra application registration:
+
+1. Add a **Single-page application** redirect URI of `https://chiragsanghavi.github.io/outlook-internal-guard/src/taskpane/reply-auth.html` for GitHub Pages. For local development, also register `https://localhost:3000/src/taskpane/reply-auth.html` and use localhost URLs in a local copy of the manifest.
+2. Add the delegated Microsoft Graph permission `Mail.ReadWrite`. Grant consent according to your tenant's policy.
+3. Set the GitHub Actions repository variable `VITE_REPLY_INTERNAL_CLIENT_ID` to the registration's application (client) ID. For local development, put the same variable in `.env.local`. Use a deployment or development build that includes the variable, then sideload the updated manifest. The app uses a public client ID and does not require a client secret.
+
+The first version targets the user's own mailbox. Validate sign-in and draft opening in the Outlook clients you deploy to.
 
 ---
 

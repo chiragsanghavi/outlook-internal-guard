@@ -2,6 +2,7 @@ import {
   filterAllRecipientFields,
   formatRemovalSummary,
 } from "./recipientFilter";
+import { applySensitivityLabelIfConfigured } from "./sensitivityService";
 import { loadSettings } from "./settingsStore";
 
 const NOTIFICATION_KEY = "removeExternalStatus";
@@ -133,7 +134,18 @@ export async function removeExternalParticipants(): Promise<RemoveExternalOutcom
     await Promise.all(updates);
   }
 
-  const summaryText = formatRemovalSummary(summary);
+  const labelOutcome = await applySensitivityLabelIfConfigured(
+    item,
+    settings.targetSensitivityLabelId
+  );
+
+  let summaryText = formatRemovalSummary(summary);
+  if (labelOutcome.applied) {
+    summaryText = `${summaryText} Sensitivity label updated.`;
+  } else if (labelOutcome.errorMessage) {
+    summaryText = `${summaryText} (${labelOutcome.errorMessage})`;
+  }
+
   await showComposeNotification(item, summaryText, false);
 
   return {

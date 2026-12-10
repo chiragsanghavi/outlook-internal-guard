@@ -4,6 +4,7 @@ export interface AddInSettings {
   internalDomains: string[];
   includeSubdomains: boolean;
   keepUnresolved: boolean;
+  targetSensitivityLabelId?: string;
   initialized: boolean;
 }
 
@@ -66,6 +67,11 @@ export async function loadSettings(): Promise<AddInSettings> {
       typeof raw.includeSubdomains === "boolean" ? raw.includeSubdomains : true,
     keepUnresolved:
       typeof raw.keepUnresolved === "boolean" ? raw.keepUnresolved : true,
+    targetSensitivityLabelId:
+      typeof raw.targetSensitivityLabelId === "string" &&
+      raw.targetSensitivityLabelId.trim()
+        ? raw.targetSensitivityLabelId.trim()
+        : undefined,
     initialized: true,
   };
 }

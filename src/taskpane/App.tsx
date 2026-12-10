@@ -4,8 +4,10 @@ import {
   Checkbox,
   Divider,
   Input,
+  Label,
   MessageBar,
   MessageBarBody,
+  Select,
   Spinner,
   Text,
   Title3,
@@ -16,9 +18,14 @@ import {
   Add24Regular,
   Delete20Regular,
   PersonDelete24Regular,
+  Settings20Regular,
 } from "@fluentui/react-icons";
 import { parseDomainList } from "../core/domainMatcher";
 import { removeExternalParticipants } from "../core/outlookComposeService";
+import {
+  getAvailableSensitivityLabels,
+  SensitivityLabelOption,
+} from "../core/sensitivityService";
 import {
   AddInSettings,
   DEFAULT_SETTINGS,
@@ -30,18 +37,22 @@ const useStyles = makeStyles({
   container: {
     display: "flex",
     flexDirection: "column",
-    gap: "14px",
-    padding: "16px",
+    gap: "12px",
+    padding: "12px",
+    maxWidth: "280px",
     minHeight: "100vh",
     boxSizing: "border-box",
     backgroundColor: tokens.colorNeutralBackground1,
   },
-  inputRow: {
-    display: "flex",
+  twoButtonRow: {
+    display: "grid",
+    gridTemplateColumns: "1fr 1fr",
     gap: "8px",
   },
-  inputField: {
-    flexGrow: 1,
+  inputRow: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "6px",
   },
   domainList: {
     display: "flex",
@@ -52,15 +63,15 @@ const useStyles = makeStyles({
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
-    padding: "6px 10px",
+    padding: "6px 8px",
     borderRadius: tokens.borderRadiusMedium,
     backgroundColor: tokens.colorNeutralBackground2,
     border: `1px solid ${tokens.colorNeutralStroke2}`,
   },
-  checkboxGroup: {
+  section: {
     display: "flex",
     flexDirection: "column",
-    gap: "6px",
+    gap: "8px",
   },
   muted: {
     color: tokens.colorNeutralForeground3,
@@ -72,6 +83,10 @@ export default function App() {
   const [settings, setSettings] = useState<AddInSettings>(DEFAULT_SETTINGS);
   const [loading, setLoading] = useState(true);
   const [domainInput, setDomainInput] = useState("");
+  const [showSettings, setShowSettings] = useState(true);
+  const [sensitivityLabels, setSensitivityLabels] = useState<
+    SensitivityLabelOption[]
+  >([]);
   const [statusMessage, setStatusMessage] = useState<{
     intent: "success" | "warning" | "error" | "info";
     text: string;
@@ -84,10 +99,11 @@ export default function App() {
 
   useEffect(() => {
     let mounted = true;
-    loadSettings()
-      .then((loaded) => {
+    Promise.all([loadSettings(), getAvailableSensitivityLabels()])
+      .then(([loaded, labels]) => {
         if (mounted) {
           setSettings(loaded);
+          setSensitivityLabels(labels);
           setLoading(false);
         }
       })
@@ -188,7 +204,7 @@ export default function App() {
   if (loading) {
     return (
       <div className={styles.container}>
-        <Spinner label="Loading internal domains..." />
+        <Spinner label="Loading Internal Guard..." />
       </div>
     );
   }
@@ -196,11 +212,31 @@ export default function App() {
   return (
     <div className={styles.container}>
       <div>
-        <Title3>Internal Domains</Title3>
+        <Title3>Internal Guard</Title3>
         <Text size={200} block className={styles.muted}>
-          Recipients outside these domains are removed from To, CC, and BCC when
-          you click Remove External.
+          Strip external recipients from To, CC, and BCC.
         </Text>
+      </div>
+
+      {/* Two-button-wide primary action bar */}
+      <div className={styles.twoButtonRow}>
+        <Button
+          appearance="primary"
+          size="small"
+          icon={<PersonDelete24Regular />}
+          disabled={!isInOutlookCompose || runningAction}
+          onClick={handleRunNow}
+        >
+          {runningAction ? "Removing..." : "Remove Ext."}
+        </Button>
+        <Button
+          appearance="secondary"
+          size="small"
+          icon={<Settings20Regular />}
+          onClick={() => setShowSettings((prev) => !prev)}
+        >
+          {showSettings ? "Hide Config" : "Show Config"}
+        </Button>
       </div>
 
       {statusMessage && (
@@ -209,91 +245,124 @@ export default function App() {
         </MessageBar>
       )}
 
-      <div className={styles.inputRow}>
-        <Input
-          className={styles.inputField}
-          placeholder="e.g. mydomain.com, mydomain2.com"
-          value={domainInput}
-          onChange={(_, data) => setDomainInput(data.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              handleAddDomains();
-            }
-          }}
-        />
-        <Button
-          appearance="primary"
-          icon={<Add24Regular />}
-          onClick={handleAddDomains}
-        >
-          Add
-        </Button>
-      </div>
-
-      <div className={styles.domainList}>
-        {settings.internalDomains.length === 0 ? (
-          <Text size={200} className={styles.muted}>
-            No internal domains configured yet. Add at least one domain above.
-          </Text>
-        ) : (
-          settings.internalDomains.map((domain) => (
-            <div key={domain} className={styles.domainItem}>
-              <Text weight="medium">{domain}</Text>
-              <Button
-                appearance="subtle"
-                size="small"
-                aria-label={`Remove ${domain}`}
-                icon={<Delete20Regular />}
-                onClick={() => handleRemoveDomain(domain)}
-              />
-            </div>
-          ))
-        )}
-      </div>
-
-      <Divider />
-
-      <div className={styles.checkboxGroup}>
-        <Checkbox
-          checked={settings.includeSubdomains}
-          label="Treat subdomains as internal (e.g. mail.mydomain.com)"
-          onChange={(_, data) => {
-            void persist({
-              ...settings,
-              includeSubdomains: Boolean(data.checked),
-            });
-          }}
-        />
-        <Checkbox
-          checked={settings.keepUnresolved}
-          label="Keep unresolved recipients without an email address"
-          onChange={(_, data) => {
-            void persist({
-              ...settings,
-              keepUnresolved: Boolean(data.checked),
-            });
-          }}
-        />
-      </div>
-
-      <Divider />
-
-      <Button
-        appearance="primary"
-        icon={<PersonDelete24Regular />}
-        disabled={!isInOutlookCompose || runningAction}
-        onClick={handleRunNow}
-      >
-        {runningAction
-          ? "Removing External..."
-          : "Remove External Participants Now"}
-      </Button>
-
       {!isInOutlookCompose && (
         <Text size={200} className={styles.muted}>
-          Open this pane inside an Outlook compose window to run the cleanup
-          action directly.
+          Open this pane in an Outlook compose window to run cleanup directly.
         </Text>
+      )}
+
+      {showSettings && (
+        <>
+          <Divider />
+
+          <div className={styles.inputRow}>
+            <Label htmlFor="domain-input" weight="semibold">
+              Internal Domains
+            </Label>
+            <Input
+              id="domain-input"
+              placeholder="mydomain.com, mydomain2.com"
+              value={domainInput}
+              onChange={(_, data) => setDomainInput(data.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  handleAddDomains();
+                }
+              }}
+            />
+            <Button
+              appearance="primary"
+              size="small"
+              icon={<Add24Regular />}
+              onClick={handleAddDomains}
+            >
+              Add Domain
+            </Button>
+          </div>
+
+          <div className={styles.domainList}>
+            {settings.internalDomains.length === 0 ? (
+              <Text size={200} className={styles.muted}>
+                No internal domains configured yet.
+              </Text>
+            ) : (
+              settings.internalDomains.map((domain) => (
+                <div key={domain} className={styles.domainItem}>
+                  <Text size={200} weight="medium">
+                    {domain}
+                  </Text>
+                  <Button
+                    appearance="subtle"
+                    size="small"
+                    aria-label={`Remove ${domain}`}
+                    icon={<Delete20Regular />}
+                    onClick={() => handleRemoveDomain(domain)}
+                  />
+                </div>
+              ))
+            )}
+          </div>
+
+          <Divider />
+
+          <div className={styles.section}>
+            <Checkbox
+              checked={settings.includeSubdomains}
+              label="Treat subdomains as internal"
+              onChange={(_, data) => {
+                void persist({
+                  ...settings,
+                  includeSubdomains: Boolean(data.checked),
+                });
+              }}
+            />
+            <Checkbox
+              checked={settings.keepUnresolved}
+              label="Keep unresolved recipients"
+              onChange={(_, data) => {
+                void persist({
+                  ...settings,
+                  keepUnresolved: Boolean(data.checked),
+                });
+              }}
+            />
+          </div>
+
+          <Divider />
+
+          <div className={styles.section}>
+            <Label htmlFor="sensitivity-select" weight="semibold">
+              Sensitivity Label (optional)
+            </Label>
+            {sensitivityLabels.length > 0 ? (
+              <Select
+                id="sensitivity-select"
+                value={settings.targetSensitivityLabelId ?? ""}
+                onChange={(_, data) => {
+                  const nextId = data.value ? data.value : undefined;
+                  void persist(
+                    { ...settings, targetSensitivityLabelId: nextId },
+                    nextId
+                      ? "Sensitivity label preference saved."
+                      : "Sensitivity label cleared."
+                  );
+                }}
+              >
+                <option value="">None (don't change)</option>
+                {sensitivityLabels.map((label) => (
+                  <option key={label.id} value={label.id}>
+                    {label.name}
+                  </option>
+                ))}
+              </Select>
+            ) : (
+              <Text size={200} className={styles.muted}>
+                No Purview sensitivity labels available in this Outlook
+                client/account.
+              </Text>
+            )}
+          </div>
+        </>
       )}
     </div>
   );

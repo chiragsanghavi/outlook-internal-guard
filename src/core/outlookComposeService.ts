@@ -1,19 +1,27 @@
 import {
   filterAllRecipientFields,
   formatRemovalSummary,
+  isDistributionList,
+  sameRecipientAddresses,
 } from "./recipientFilter";
 import { applySensitivityLabelIfConfigured } from "./sensitivityService";
 import { loadSettings } from "./settingsStore";
 
 const NOTIFICATION_KEY = "removeExternalStatus";
+const MAX_RECIPIENTS_PER_WRITE = 100;
+const FIELDS = [
+  { key: "to", name: "To" },
+  { key: "cc", name: "CC" },
+  { key: "bcc", name: "BCC" },
+] as const;
 
 function getRecipientsAsync(
   field: Office.Recipients
 ): Promise<Office.EmailAddressDetails[]> {
   return new Promise((resolve, reject) => {
     field.getAsync((result) => {
-      if (result.status === Office.AsyncResultStatus.Succeeded) {
-        resolve(result.value || []);
+      if (result.status === Office.AsyncResultStatus.Succeeded && Array.isArray(result.value)) {
+        resolve(result.value);
       } else {
         reject(
           new Error(result.error?.message || "Failed to read recipients.")
@@ -51,15 +59,16 @@ export function showComposeNotification(
   isError = false
 ): Promise<void> {
   return new Promise((resolve) => {
+    const bannerMessage = message.length > 150 ? `${message.slice(0, 149)}…` : message;
     const details: Office.NotificationMessageDetails = isError
       ? {
           type: Office.MailboxEnums.ItemNotificationMessageType.ErrorMessage,
-          message,
+          message: bannerMessage,
         }
       : {
           type: Office.MailboxEnums.ItemNotificationMessageType
             .InformationalMessage,
-          message,
+          message: bannerMessage,
           icon: "Icon.16x16",
           persistent: false,
         };
@@ -73,7 +82,7 @@ export function showComposeNotification(
 export interface RemoveExternalOutcome {
   summaryText: string;
   totalRemoved: number;
-  noDomainsConfigured: boolean;
+  intent: "success" | "warning";
 }
 
 /**
@@ -81,57 +90,100 @@ export interface RemoveExternalOutcome {
  * compose message, updates any modified fields, and posts a status notification.
  */
 export async function removeExternalParticipants(): Promise<RemoveExternalOutcome> {
-  const item = Office.context?.mailbox?.item as
+  const activeItem = Office.context?.mailbox?.item as
     | Office.MessageCompose
     | undefined;
 
-  if (!item || !item.to || !item.cc || !item.bcc) {
+  if (!activeItem || !activeItem.to || !activeItem.cc || !activeItem.bcc) {
     throw new Error(
       "This action is only available when composing an email message."
     );
+  }
+  const item = activeItem;
+
+  async function finish(
+    summaryText: string,
+    totalRemoved = 0,
+    intent: RemoveExternalOutcome["intent"] = "warning"
+  ): Promise<RemoveExternalOutcome> {
+    await showComposeNotification(item, summaryText, intent === "warning");
+    return { summaryText, totalRemoved, intent };
   }
 
   const settings = await loadSettings();
 
   if (settings.internalDomains.length === 0) {
-    const msg =
-      "No internal domains configured. Open 'Internal Domains' to add at least one.";
-    await showComposeNotification(item, msg, true);
-    return {
-      summaryText: msg,
-      totalRemoved: 0,
-      noDomainsConfigured: true,
-    };
+    return finish("No internal domains configured. Open Internal Domains to add one.");
   }
 
+  const read = (key: typeof FIELDS[number]["key"], name: string) =>
+    getRecipientsAsync(item[key]).catch(() => {
+      throw new Error(`Could not read ${name}. No recipient fields were updated.`);
+    });
   const [toList, ccList, bccList] = await Promise.all([
-    getRecipientsAsync(item.to),
-    getRecipientsAsync(item.cc),
-    getRecipientsAsync(item.bcc),
+    read("to", "To"),
+    read("cc", "CC"),
+    read("bcc", "BCC"),
   ]);
 
-  const summary = filterAllRecipientFields(
-    { to: toList, cc: ccList, bcc: bccList },
-    {
-      internalDomains: settings.internalDomains,
-      includeSubdomains: settings.includeSubdomains,
-      keepUnresolved: settings.keepUnresolved,
+  const original = { to: toList, cc: ccList, bcc: bccList };
+  const summary = filterAllRecipientFields(original, {
+    internalDomains: settings.internalDomains,
+    includeSubdomains: settings.includeSubdomains,
+    keepUnresolved: true,
+  });
+  const planned = FIELDS.filter(({ key }) => summary[key].changed);
+  const problems: string[] = [];
+  const incompleteFields = FIELDS.filter(({ key }) => {
+    // Some desktop clients can stop returning results at either of these sizes.
+    const count = original[key].length;
+    return count === 500 || count === 1000;
+  }).map(({ name }) => name);
+  if (incompleteFields.length) {
+    problems.push(`Outlook may have omitted addresses in ${incompleteFields.join(", ")}.`);
+  }
+
+  const oversized = planned.filter(({ key }) => summary[key].kept.length > MAX_RECIPIENTS_PER_WRITE)
+    .map(({ name }) => name);
+  if (oversized.length) {
+    problems.push(`${oversized.join(", ")} would exceed the ${MAX_RECIPIENTS_PER_WRITE}-recipient write limit.`);
+  }
+  const invalid = planned.filter(({ key }) => summary[key].unresolvedCount > 0)
+    .map(({ name }) => name);
+  if (invalid.length) {
+    problems.push(`Resolve addresses in ${invalid.join(", ")} first.`);
+  }
+  const groupFields = FIELDS.filter(({ key }) => summary[key].kept.some(isDistributionList))
+    .map(({ name }) => name);
+  const groupNote = groupFields.length
+    ? ` Review distribution lists in ${groupFields.join(", ")}.`
+    : "";
+  if (problems.length) {
+    return finish(`No fields updated. ${problems.join(" ")}${groupNote}`);
+  }
+
+  await Promise.allSettled(planned.map(({ key }) => setRecipientsAsync(item[key], summary[key].kept)));
+  const verified = await Promise.allSettled(planned.map(({ key }) => getRecipientsAsync(item[key])));
+  const updatedFields: string[] = [];
+  const reviewFields: string[] = [];
+  let totalRemoved = 0;
+  planned.forEach(({ key, name }, index) => {
+    const actual = verified[index];
+    if (actual.status === "fulfilled" && sameRecipientAddresses(
+      actual.value.map(({ emailAddress }) => emailAddress),
+      summary[key].kept.map(({ emailAddress }) => emailAddress)
+    )) {
+      updatedFields.push(name);
+      totalRemoved += summary[key].removed.length;
+    } else {
+      reviewFields.push(name);
     }
-  );
-
-  const updates: Promise<void>[] = [];
-  if (summary.to.changed) {
-    updates.push(setRecipientsAsync(item.to, summary.to.kept));
-  }
-  if (summary.cc.changed) {
-    updates.push(setRecipientsAsync(item.cc, summary.cc.kept));
-  }
-  if (summary.bcc.changed) {
-    updates.push(setRecipientsAsync(item.bcc, summary.bcc.kept));
-  }
-
-  if (updates.length > 0) {
-    await Promise.all(updates);
+  });
+  if (reviewFields.length) {
+    const updated = updatedFields.length
+      ? `Updated ${updatedFields.join(", ")}.`
+      : "No recipient updates verified.";
+    return finish(`${updated} Review ${reviewFields.join(", ")}.${groupNote}`, totalRemoved);
   }
 
   const labelOutcome = await applySensitivityLabelIfConfigured(
@@ -139,18 +191,13 @@ export async function removeExternalParticipants(): Promise<RemoveExternalOutcom
     settings.targetSensitivityLabelId
   );
 
-  let summaryText = formatRemovalSummary(summary);
+  let summaryText = `${formatRemovalSummary(summary)}${groupNote}`;
   if (labelOutcome.applied) {
     summaryText = `${summaryText} Sensitivity label updated.`;
   } else if (labelOutcome.errorMessage) {
     summaryText = `${summaryText} (${labelOutcome.errorMessage})`;
   }
 
-  await showComposeNotification(item, summaryText, false);
-
-  return {
-    summaryText,
-    totalRemoved: summary.totalRemoved,
-    noDomainsConfigured: false,
-  };
+  const needsReview = groupFields.length > 0 || summary.totalUnresolvedKept > 0 || Boolean(labelOutcome.errorMessage);
+  return finish(summaryText, totalRemoved, needsReview ? "warning" : "success");
 }

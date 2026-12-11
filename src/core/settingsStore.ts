@@ -3,7 +3,6 @@ import { extractEmailDomain, normalizeDomain } from "./domainMatcher";
 export interface AddInSettings {
   internalDomains: string[];
   includeSubdomains: boolean;
-  keepUnresolved: boolean;
   targetSensitivityLabelId?: string;
   initialized: boolean;
 }
@@ -13,7 +12,6 @@ const SETTINGS_KEY = "removeExternalSettings";
 export const DEFAULT_SETTINGS: AddInSettings = {
   internalDomains: [],
   includeSubdomains: true,
-  keepUnresolved: true,
   initialized: false,
 };
 
@@ -26,7 +24,6 @@ export function buildInitialSettings(userEmail?: string | null): AddInSettings {
   return {
     internalDomains: userDomain ? [userDomain] : [],
     includeSubdomains: true,
-    keepUnresolved: true,
     initialized: true,
   };
 }
@@ -65,8 +62,6 @@ export async function loadSettings(): Promise<AddInSettings> {
     internalDomains: normalizedDomains,
     includeSubdomains:
       typeof raw.includeSubdomains === "boolean" ? raw.includeSubdomains : true,
-    keepUnresolved:
-      typeof raw.keepUnresolved === "boolean" ? raw.keepUnresolved : true,
     targetSensitivityLabelId:
       typeof raw.targetSensitivityLabelId === "string" &&
       raw.targetSensitivityLabelId.trim()

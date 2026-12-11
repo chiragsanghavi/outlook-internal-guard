@@ -21,6 +21,7 @@ import {
   Settings20Regular,
 } from "@fluentui/react-icons";
 import { parseDomainList } from "../core/domainMatcher";
+import ManifestUpdateNotice from "./ManifestUpdateNotice";
 import { removeExternalParticipants } from "../core/outlookComposeService";
 import {
   getAvailableSensitivityLabels,
@@ -185,7 +186,7 @@ export default function App() {
     try {
       const outcome = await removeExternalParticipants();
       setStatusMessage({
-        intent: outcome.noDomainsConfigured ? "warning" : "success",
+        intent: outcome.intent,
         text: outcome.summaryText,
       });
     } catch (err) {
@@ -214,7 +215,7 @@ export default function App() {
       <div>
         <Title3>Internal Guard</Title3>
         <Text size={200} block className={styles.muted}>
-          Strip external recipients from To, CC, and BCC.
+          Resolve recipient names before running cleanup. Outlook exposes resolved addresses.
         </Text>
       </div>
 
@@ -253,6 +254,7 @@ export default function App() {
 
       {showSettings && (
         <>
+          <ManifestUpdateNotice />
           <Divider />
 
           <div className={styles.inputRow}>
@@ -313,16 +315,6 @@ export default function App() {
                 void persist({
                   ...settings,
                   includeSubdomains: Boolean(data.checked),
-                });
-              }}
-            />
-            <Checkbox
-              checked={settings.keepUnresolved}
-              label="Keep unresolved recipients"
-              onChange={(_, data) => {
-                void persist({
-                  ...settings,
-                  keepUnresolved: Boolean(data.checked),
                 });
               }}
             />

@@ -104,7 +104,9 @@ describe("filterAllRecipientFields & formatRemovalSummary", () => {
     );
 
     expect(summary.totalRemoved).toBe(0);
-    expect(formatRemovalSummary(summary)).toBe("No external recipients found.");
+    expect(formatRemovalSummary(summary)).toBe(
+      "No external addresses found among resolved recipients."
+    );
   });
 });
 
@@ -113,7 +115,6 @@ describe("buildInitialSettings", () => {
     const initial = buildInitialSettings("jane.doe@AcmeCorp.com");
     expect(initial.internalDomains).toEqual(["acmecorp.com"]);
     expect(initial.includeSubdomains).toBe(true);
-    expect(initial.keepUnresolved).toBe(true);
     expect(initial.initialized).toBe(true);
   });
 

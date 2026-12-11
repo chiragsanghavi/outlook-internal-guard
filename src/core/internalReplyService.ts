@@ -1,4 +1,4 @@
-import { filterRecipients } from "./recipientFilter";
+import { filterRecipients, sameRecipientAddresses } from "./recipientFilter";
 import type { FilterConfig } from "./recipientFilter";
 
 interface GraphRecipient {
@@ -40,12 +40,7 @@ function addressOf(recipient: GraphRecipient): string {
 }
 
 function sameAddresses(actual: GraphRecipient[], expected: GraphRecipient[]) {
-  const actualAddresses = actual.map(addressOf).sort();
-  const expectedAddresses = expected.map(addressOf).sort();
-  return (
-    actualAddresses.length === expectedAddresses.length &&
-    actualAddresses.every((address, index) => address === expectedAddresses[index])
-  );
+  return sameRecipientAddresses(actual.map(addressOf), expected.map(addressOf));
 }
 
 function matchesRecipients(draft: ReplyDraft, recipients: DraftRecipients) {

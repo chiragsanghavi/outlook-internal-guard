@@ -6,6 +6,21 @@ export interface RecipientLike {
   recipientType?: string;
 }
 
+export function isDistributionList(recipient: RecipientLike): boolean {
+  return recipient.recipientType === "distributionList";
+}
+
+export function sameRecipientAddresses(
+  actual: readonly (string | undefined)[],
+  expected: readonly (string | undefined)[]
+): boolean {
+  if (actual.length !== expected.length) return false;
+  const normalize = (addresses: readonly (string | undefined)[]) =>
+    addresses.map((address) => address?.trim().toLowerCase() ?? "").sort();
+  const normalizedExpected = normalize(expected);
+  return normalize(actual).every((address, index) => address === normalizedExpected[index]);
+}
+
 export interface FilterConfig {
   internalDomains: readonly string[];
   includeSubdomains: boolean;
@@ -102,9 +117,9 @@ export function formatRemovalSummary<T extends RecipientLike>(
 ): string {
   if (summary.totalRemoved === 0) {
     if (summary.totalUnresolvedKept > 0) {
-      return `No external recipients removed (${summary.totalUnresolvedKept} unresolved recipient(s) kept).`;
+      return "No external addresses found among resolved recipients. Review entries without a valid address.";
     }
-    return "No external recipients found.";
+    return "No external addresses found among resolved recipients.";
   }
 
   const breakdown: string[] = [];
@@ -120,7 +135,7 @@ export function formatRemovalSummary<T extends RecipientLike>(
 
   const base = `Removed ${summary.totalRemoved} external recipient(s) (${breakdown.join(", ")}).`;
   if (summary.totalUnresolvedKept > 0) {
-    return `${base} Kept ${summary.totalUnresolvedKept} unresolved recipient(s).`;
+    return `${base} Review entries without a valid address.`;
   }
   return base;
 }

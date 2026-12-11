@@ -2,12 +2,20 @@
 
 An Office Web Add-in (`Office.js`) with two buttons on the Outlook **Message Compose** toolbar:
 
-1. **Remove External**: One-click action that removes all recipients outside your configured **Internal Domains** from **To**, **CC**, and **BCC**.
-2. **Internal Domains**: Opens a Task Pane to manage your trusted internal domains (auto-initialized from your own email domain on first use), toggle subdomain matching (enabled by default), and toggle keeping unresolved recipients.
+1. **Remove External**: Removes resolved addresses outside your configured **Internal Domains** from **To**, **CC**, and **BCC**. Resolve pending names before running cleanup. Outlook exposes only resolved recipients. Cleanup flags recognized internal distribution lists for review and reports which fields need review if it cannot verify an update.
+2. **Internal Domains**: Opens a Task Pane to manage your trusted internal domains (auto-initialized from your own email domain on first use) and toggle subdomain matching (enabled by default).
 
 From a received message, select **Internal Guard → Reply Internally**. This starts the reply immediately. Microsoft may ask you to sign in or grant permission. The add-in keeps eligible reply-all recipients in To and CC based on the same domain settings, and excludes known distribution lists and BCC recipients. It saves the reply in the original conversation and attempts to open it for review. If it doesn't open in compose mode, edit it from **Drafts**. You send it from Outlook when you're ready.
 
 A single `manifest.xml` supports **Outlook on the Web (OWA)**, **New Outlook for Windows**, **Classic Outlook for Windows**, and **Outlook for Mac**.
+
+---
+
+## Sideloaded manifest updates
+
+Opening **Internal Domains** checks GitHub Pages for an updated manifest at most once every 24 hours in the add-in's browser storage. A banner offers the published manifest when it is newer. Download it and sideload it in Outlook to update the ribbon. The deployment build publishes the manifest and version metadata together. When changing `<Version>`, update the `manifestVersion` parameter in both Internal Domains URLs.
+
+For a Marketplace submission, add `&amp;updateChannel=marketplace` after `manifestVersion` in both Internal Domains URLs to use Microsoft's update notifications.
 
 ---
 

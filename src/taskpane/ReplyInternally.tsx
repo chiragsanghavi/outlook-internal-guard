@@ -9,6 +9,7 @@ import {
 } from "@fluentui/react-components";
 import { ArrowReplyAll24Regular } from "@fluentui/react-icons";
 import { createInternalReplyDraft } from "../core/internalReplyService";
+import { isDistributionList } from "../core/recipientFilter";
 import { loadSettings } from "../core/settingsStore";
 import { getReplyAccessToken, replyClientId } from "./replyAuth";
 
@@ -66,7 +67,7 @@ export default function ReplyInternally({ openOnLaunch }: { openOnLaunch: boolea
         const ownAddress = mailbox.userProfile.emailAddress;
         const sourceId = mailbox.convertToRestId(item.itemId, Office.MailboxEnums.RestVersion.v2_0);
         const groupAddresses = [item.from, ...item.to, ...item.cc]
-          .filter((recipient) => recipient?.recipientType === Office.MailboxEnums.RecipientType.DistributionList)
+          .filter((recipient) => recipient && isDistributionList(recipient))
           .map((recipient) => recipient.emailAddress);
         const settings = await loadSettings();
         if (settings.internalDomains.length === 0) {

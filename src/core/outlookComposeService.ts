@@ -15,7 +15,7 @@ const FIELDS = [
   { key: "bcc", name: "BCC" },
 ] as const;
 
-function getRecipientsAsync(
+export function getRecipientsAsync(
   field: Office.Recipients
 ): Promise<Office.EmailAddressDetails[]> {
   return new Promise((resolve, reject) => {

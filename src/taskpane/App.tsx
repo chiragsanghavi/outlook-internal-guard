@@ -324,7 +324,7 @@ export default function App() {
 
           <div className={styles.section}>
             <Label htmlFor="sensitivity-select" weight="semibold">
-              Sensitivity Label (optional)
+              Label to apply after Remove External
             </Label>
             {sensitivityLabels.length > 0 ? (
               <Select
@@ -351,6 +351,43 @@ export default function App() {
               <Text size={200} className={styles.muted}>
                 No Purview sensitivity labels available in this Outlook
                 client/account.
+              </Text>
+            )}
+          </div>
+          <Divider />
+          <div className={styles.section}>
+            <Label htmlFor="send-label" weight="semibold">Before sending</Label>
+            {new URLSearchParams(window.location.search).get("sendCheck") === "1" ? (
+              <>
+                <Text size={200}>
+                  Choose the label that marks a message as internal. Sending stops
+                  if To, Cc, or Bcc includes an address outside your internal domains.
+                  Group members are not checked.
+                </Text>
+                <Select
+                  id="send-label"
+                  value={settings.internalSendLabelId ?? ""}
+                  disabled={!sensitivityLabels.length && !settings.internalSendLabelId}
+                  onChange={(_, data) => {
+                    void persist(
+                      { ...settings, internalSendLabelId: data.value || undefined },
+                      data.value ? "Send check saved." : "Send check turned off."
+                    );
+                  }}
+                >
+                  <option value="">Off</option>
+                  {settings.internalSendLabelId &&
+                    !sensitivityLabels.some(label => label.id === settings.internalSendLabelId) && (
+                      <option value={settings.internalSendLabelId}>Saved label unavailable</option>
+                    )}
+                  {sensitivityLabels.map(label => (
+                    <option key={label.id} value={label.id}>{label.name}</option>
+                  ))}
+                </Select>
+              </>
+            ) : (
+              <Text size={200}>
+                Send checks require manifest 1.2.0.0 or later and Outlook with Mailbox 1.13 support.
               </Text>
             )}
           </div>

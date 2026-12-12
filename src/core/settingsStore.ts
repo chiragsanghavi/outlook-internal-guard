@@ -3,6 +3,7 @@ import { extractEmailDomain, normalizeDomain } from "./domainMatcher";
 export interface AddInSettings {
   internalDomains: string[];
   includeSubdomains: boolean;
+  internalSendLabelId?: string;
   targetSensitivityLabelId?: string;
   initialized: boolean;
 }
@@ -30,9 +31,9 @@ export function buildInitialSettings(userEmail?: string | null): AddInSettings {
 
 /**
  * Reads settings from Office.context.roamingSettings.
- * If this is the first run, seeds internalDomains with the user's email domain and persists it.
+ * If this is the first run, seeds internalDomains with the user's email domain and persists it unless initialization is disabled.
  */
-export async function loadSettings(): Promise<AddInSettings> {
+export async function loadSettings({ initialize = true } = {}): Promise<AddInSettings> {
   const roaming = Office.context?.roamingSettings;
   const userEmail = Office.context?.mailbox?.userProfile?.emailAddress;
 
@@ -44,7 +45,7 @@ export async function loadSettings(): Promise<AddInSettings> {
 
   if (!raw || !raw.initialized) {
     const initial = buildInitialSettings(userEmail);
-    await saveSettings(initial);
+    if (initialize) await saveSettings(initial);
     return initial;
   }
 
@@ -62,6 +63,10 @@ export async function loadSettings(): Promise<AddInSettings> {
     internalDomains: normalizedDomains,
     includeSubdomains:
       typeof raw.includeSubdomains === "boolean" ? raw.includeSubdomains : true,
+    internalSendLabelId:
+      typeof raw.internalSendLabelId === "string"
+        ? raw.internalSendLabelId.trim() || undefined
+        : undefined,
     targetSensitivityLabelId:
       typeof raw.targetSensitivityLabelId === "string" &&
       raw.targetSensitivityLabelId.trim()

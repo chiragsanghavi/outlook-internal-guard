@@ -1,3 +1,4 @@
+import "./send";
 import {
   removeExternalParticipants,
   showComposeNotification,

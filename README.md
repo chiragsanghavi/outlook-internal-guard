@@ -11,11 +11,21 @@ A single `manifest.xml` supports **Outlook on the Web (OWA)**, **New Outlook for
 
 ---
 
+## Check internal messages before sending
+
+Deploy the updated build and install manifest **1.2.0.0** or later. For organization-wide use, have an administrator deploy the add-in. The check requires Outlook Smart Alerts and Purview sensitivity labels (Mailbox 1.13). Older clients retain the existing ribbon commands.
+
+In **Internal Domains ? Before sending**, select your organization's internal sensitivity label. The default is **Off**. This setting is independent of the label applied by **Remove External**.
+
+When you send a message with that exact label, Internal Guard checks To, Cc, and Bcc against your internal domains and subdomain setting. It stops sending and identifies affected fields without editing the draft. Remove external addresses and send again. With the check enabled, a failed label or recipient read also stops sending.
+
+Outlook exposes resolved addresses only. Resolve names first and review distribution list membership separately. The check uses [Smart Alerts soft block](https://learn.microsoft.com/en-us/office/dev/add-ins/outlook/onmessagesend-onappointmentsend-events), so Outlook may allow sending if the add-in is unavailable.
+
 ## Sideloaded manifest updates
 
-Opening **Internal Domains** checks GitHub Pages for an updated manifest at most once every 24 hours in the add-in's browser storage. A banner offers the published manifest when it is newer. Download it and sideload it in Outlook to update the ribbon. The deployment build publishes the manifest and version metadata together. When changing `<Version>`, update the `manifestVersion` parameter in both Internal Domains URLs.
+Opening **Internal Domains** checks GitHub Pages for an updated manifest at most once every 24 hours in the add-in's browser storage. A banner offers the published manifest when it is newer. Download it and sideload it in Outlook to update the ribbon. The deployment build publishes the manifest and version metadata together. When changing `<Version>`, update the `manifestVersion` parameter in all three Internal Domains URLs.
 
-For a Marketplace submission, add `&amp;updateChannel=marketplace` after `manifestVersion` in both Internal Domains URLs to use Microsoft's update notifications.
+For a Marketplace submission, add `&amp;updateChannel=marketplace` after `manifestVersion` in all three Internal Domains URLs to use Microsoft's update notifications.
 
 ---
 
